@@ -886,6 +886,22 @@ if ($hassiteconfig) {
     }
 }
 
+// User identifiers.
+if ($hassiteconfig) {
+    $ADMIN->add(
+        'modules',
+        new admin_category('useridentifiersettings', new lang_string('type_useridentifier_plural', 'plugin'))
+    );
+    $ADMIN->add(
+        'useridentifiersettings',
+        new admin_externalpage(
+            'manageuseridentifiers',
+            new lang_string('type_useridentifier_plural', 'plugin'),
+            $CFG->wwwroot . '/user/identifier/settings.php'
+        )
+    );
+}
+
 /// Add all local plugins - must be always last!
 if ($hassiteconfig) {
     $ADMIN->add('modules', new admin_category('localplugins', new lang_string('localplugins')));
