@@ -41,4 +41,17 @@ final class plugin_test extends \advanced_testcase {
         $key = 'changed';
         $this->assertEquals('460594d9d0-a96eaf5524', $plugin->get_user_identifier($userid, $key));
     }
+
+    /**
+     * Identifiers are repeatable, differ between users, and have the expected shape.
+     * @covers \useridentifier_hash\plugin::get_user_identifier
+     */
+    public function test_identifier_is_stable_and_unique_per_user(): void {
+        $plugin = new plugin();
+
+        $first = $plugin->get_user_identifier(1, 'key');
+        $this->assertSame($first, $plugin->get_user_identifier(1, 'key'));
+        $this->assertNotSame($first, $plugin->get_user_identifier(2, 'key'));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{10}-[0-9a-f]{10}$/', $first);
+    }
 }

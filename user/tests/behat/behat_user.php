@@ -69,6 +69,58 @@ class behat_user extends behat_base {
     }
 
     /**
+     * Checks that the user identifier from the active user identifier service is shown within an element.
+     *
+     * @Then I should see the :identifier useridentifier in the :element :selectortype
+     * @param string $identifier Username or email of the user.
+     * @param string $element Element we look in.
+     * @param string $selectortype The type of element where we are looking in.
+     */
+    #[\core\attribute\example('And I should see the "student1" useridentifier in the "Submission text" "table_row"')]
+    public function i_should_see_the_useridentifier_in_the($identifier, $element, $selectortype) {
+        $this->execute('behat_general::assert_element_contains_text', [
+            $this->get_useridentifier_for_user($identifier),
+            $element,
+            $selectortype,
+        ]);
+    }
+
+    /**
+     * Checks that the user identifier from the active user identifier service is not shown within an element.
+     *
+     * @Then I should not see the :identifier useridentifier in the :element :selectortype
+     * @param string $identifier Username or email of the user.
+     * @param string $element Element we look in.
+     * @param string $selectortype The type of element where we are looking in.
+     */
+    #[\core\attribute\example('And I should not see the "student1" useridentifier in the "Student One" "table_row"')]
+    public function i_should_not_see_the_useridentifier_in_the($identifier, $element, $selectortype) {
+        $this->execute('behat_general::assert_element_not_contains_text', [
+            $this->get_useridentifier_for_user($identifier),
+            $element,
+            $selectortype,
+        ]);
+    }
+
+    /**
+     * Get the identifier from the active user identifier service for a user.
+     *
+     * @param string $identifier Username or email of the user.
+     * @return string
+     */
+    protected function get_useridentifier_for_user(string $identifier): string {
+        $userid = $this->get_user_id_by_identifier($identifier);
+        if (!$userid) {
+            throw new Exception('The specified user with username or email "' . $identifier . '" does not exist');
+        }
+        $useridentifier = \core_user\identifier\helper::get_user_identifier($userid);
+        if ($useridentifier === null) {
+            throw new Exception('There is no active user identifier service');
+        }
+        return $useridentifier;
+    }
+
+    /**
      * The input field should have autocomplete set to this value.
      *
      * @Then /^the field "(?P<field_string>(?:[^"]|\\")*)" should have purpose "(?P<purpose_string>(?:[^"]|\\")*)"$/
