@@ -3181,8 +3181,7 @@ class assign {
                 unset($members[$id]);
             } else {
                 if ($this->is_blind_marking()) {
-                    $members[$id]->alias = get_string('hiddenuser', 'assign') .
-                                           $this->get_uniqueid_for_user($id);
+                    $members[$id]->alias = $this->get_blind_marking_user_identifier($member->id);
                 }
             }
         }
