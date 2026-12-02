@@ -26,5 +26,5 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->version   = 2026092200;
-$plugin->requires  = 2026091600;
+$plugin->requires  = 2024100100;
 $plugin->component = 'useridentifier_hash';
