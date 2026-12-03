@@ -146,6 +146,11 @@ function quiz_update_instance($quiz, $mform) {
     $quiz->sumgrades = $oldquiz->sumgrades;
     $quiz->grade     = $oldquiz->grade;
 
+    // Switching anonymous marking on or off starts a fresh reveal state.
+    if (isset($quiz->blindmarking) && $oldquiz->blindmarking != $quiz->blindmarking) {
+        $quiz->revealidentities = 0;
+    }
+
     // Update the database.
     $quiz->id = $quiz->instance;
     $DB->update_record('quiz', $quiz);
@@ -203,6 +208,7 @@ function quiz_delete_instance($id) {
     $DB->delete_records('quiz_sections', ['quizid' => $quiz->id]);
 
     $DB->delete_records('quiz_feedback', ['quizid' => $quiz->id]);
+    $DB->delete_records('quiz_user_mapping', ['quiz' => $quiz->id]);
 
     access_manager::delete_settings($quiz);
 
@@ -641,7 +647,8 @@ function quiz_update_grades($quiz, $userid = 0, $nullifnone = true) {
     global $CFG, $DB;
     require_once($CFG->libdir . '/gradelib.php');
 
-    if ($quiz->grade == 0) {
+    if ($quiz->grade == 0 || (!empty($quiz->blindmarking) && empty($quiz->revealidentities))) {
+        // While marking anonymously, grades are withheld because the gradebook would reveal the students.
         quiz_grade_item_update($quiz);
 
     } else if ($grades = quiz_get_user_grades($quiz, $userid)) {
@@ -831,6 +838,10 @@ function quiz_get_recent_mod_activity(&$activities, &$index, $timestart,
 
     $cm = $modinfo->cms[$cmid];
     $quiz = $DB->get_record('quiz', ['id' => $cm->instance]);
+    if (\mod_quiz\quiz_settings::create($quiz->id)->should_hide_identities()) {
+        // Recent activity would reveal who made each attempt.
+        return;
+    }
 
     if ($userid) {
         $userselect = "AND u.id = :userid";
@@ -1689,6 +1700,15 @@ function quiz_extend_settings_navigation(settings_navigation $settings, navigati
         $node = navigation_node::create(get_string('questions', 'quiz'),
             new moodle_url('/mod/quiz/edit.php', ['cmid' => $settings->get_page()->cm->id]),
             navigation_node::TYPE_SETTING, null, 'mod_quiz_edit', new pix_icon('t/edit', ''));
+        $quiznode->add_node($node, $beforekey);
+    }
+
+    $quizrecord = $settings->get_page()->activityrecord;
+    if ($quizrecord && !empty($quizrecord->blindmarking) && empty($quizrecord->revealidentities)
+            && has_capability('mod/quiz:revealidentities', $settings->get_page()->cm->context)) {
+        $node = navigation_node::create(get_string('revealidentities', 'quiz'),
+            new moodle_url('/mod/quiz/revealidentities.php', ['id' => $settings->get_page()->cm->id]),
+            navigation_node::TYPE_SETTING, null, 'mod_quiz_revealidentities');
         $quiznode->add_node($node, $beforekey);
     }
 

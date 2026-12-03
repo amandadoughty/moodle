@@ -115,7 +115,8 @@ class mod_quiz_external extends external_api {
                 if (has_capability('mod/quiz:view', $context)) {
                     $quizdetails['introfiles'] = util::get_area_files($context->id, 'mod_quiz', 'intro', false, false);
                     $viewablefields = ['timeopen', 'timeclose', 'attempts', 'timelimit', 'grademethod', 'decimalpoints',
-                                            'questiondecimalpoints', 'sumgrades', 'grade', 'preferredbehaviour'];
+                                            'questiondecimalpoints', 'sumgrades', 'grade', 'preferredbehaviour',
+                                            'blindmarking', 'revealidentities'];
 
                     // Sometimes this function returns just empty.
                     $hasfeedback = quiz_has_feedback($quiz);
@@ -267,6 +268,8 @@ class mod_quiz_external extends external_api {
                             'hasfeedback' => new external_value(PARAM_INT, 'Whether the quiz has any non-blank feedback text',
                                                                 VALUE_OPTIONAL),
                             'hasquestions' => new external_value(PARAM_INT, 'Whether the quiz has questions', VALUE_OPTIONAL),
+                            'blindmarking' => new external_value(PARAM_INT, 'Anonymous marking enabled', VALUE_OPTIONAL),
+                            'revealidentities' => new external_value(PARAM_INT, 'Identities revealed', VALUE_OPTIONAL),
                         ]
                     ))
                 ),

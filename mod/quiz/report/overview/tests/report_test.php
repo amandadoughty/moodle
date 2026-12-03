@@ -184,6 +184,7 @@ final class report_test extends \advanced_testcase {
         $q->maxmark = 10;
         $table = new quiz_overview_table($quiz, $context, $qmsubselect, $reportoptions,
                 $empty, $studentsjoins, [1 => $q], null);
+        $table->set_quiz_setting(\mod_quiz\quiz_settings::create($quiz->id));
         $table->download = $isdownloading; // Cannot call the is_downloading API, because it gives errors.
         $table->define_columns(['fullname']);
         $table->sortable(true, 'uniqueid');

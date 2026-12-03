@@ -48,6 +48,8 @@ $attemptobj->preload_all_attempt_step_users();
 require_login($attemptobj->get_course(), false, $attemptobj->get_cm());
 $attemptobj->check_review_capability();
 $student = $DB->get_record('user', ['id' => $attemptobj->get_userid()]);
+$hide = $attemptobj->get_quizobj()->should_hide_identities();
+$label = $attemptobj->get_quizobj()->get_participant_label($attemptobj->get_userid());
 
 $accessmanager = $attemptobj->get_access_manager(time());
 $options = $attemptobj->get_display_options(true);
@@ -55,7 +57,7 @@ $options = $attemptobj->get_display_options(true);
 $PAGE->set_pagelayout('popup');
 $PAGE->set_title(get_string('reviewofquestion', 'quiz', [
         'question' => format_string($attemptobj->get_question_name($slot)),
-        'quiz' => format_string($attemptobj->get_quiz_name()), 'user' => fullname($student)]));
+        'quiz' => format_string($attemptobj->get_quiz_name()), 'user' => $hide ? $label : fullname($student)]));
 $PAGE->set_heading($attemptobj->get_course()->fullname);
 $output = $PAGE->get_renderer('mod_quiz');
 
@@ -81,11 +83,15 @@ $summary = new attempt_summary_information();
 $summary->set_caption(get_string('summaryofattempt', 'quiz'));
 
 // Student name.
-$userpicture = new user_picture($student);
-$userpicture->courseid = $attemptobj->get_courseid();
-$summary->add_item('user', $userpicture,
-    new action_link(new moodle_url('/user/view.php', ['id' => $student->id, 'course' => $attemptobj->get_courseid()]),
-        fullname($student, true)));
+if ($hide) {
+    $summary->add_item('user', get_string('user'), $label);
+} else {
+    $userpicture = new user_picture($student);
+    $userpicture->courseid = $attemptobj->get_courseid();
+    $summary->add_item('user', $userpicture,
+        new action_link(new moodle_url('/user/view.php', ['id' => $student->id, 'course' => $attemptobj->get_courseid()]),
+            fullname($student, true)));
+}
 
 // Quiz name.
 $summary->add_item('quizname', get_string('modulename', 'quiz'),

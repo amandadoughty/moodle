@@ -200,17 +200,23 @@ class attempt_summary_information implements renderable, named_templatable {
         $summary = new static();
 
         // Prepare summary information about the whole attempt.
-        if (!$attemptobj->get_quiz()->showuserpicture && $attemptobj->get_userid() != $USER->id) {
-            // If showuserpicture is true, the picture is shown elsewhere, so don't repeat it.
-            $student = $DB->get_record('user', ['id' => $attemptobj->get_userid()]);
-            $userpicture = new user_picture($student);
-            $userpicture->courseid = $attemptobj->get_courseid();
-            $summary->add_item('user', $userpicture,
-                new action_link(
-                    new moodle_url('/user/view.php', ['id' => $student->id, 'course' => $attemptobj->get_courseid()]),
-                    fullname($student, true),
-                )
-            );
+        if ($attemptobj->get_userid() != $USER->id) {
+            if ($attemptobj->get_quizobj()->should_hide_identities()) {
+                // Identities are hidden, so the navigation panel shows no picture. Show the participant here.
+                $summary->add_item('user', get_string('user'),
+                    $attemptobj->get_quizobj()->get_participant_label($attemptobj->get_userid()));
+            } else if (!$attemptobj->get_quiz()->showuserpicture) {
+                // If showuserpicture is true, the picture is shown elsewhere, so don't repeat it.
+                $student = $DB->get_record('user', ['id' => $attemptobj->get_userid()]);
+                $userpicture = new user_picture($student);
+                $userpicture->courseid = $attemptobj->get_courseid();
+                $summary->add_item('user', $userpicture,
+                    new action_link(
+                        new moodle_url('/user/view.php', ['id' => $student->id, 'course' => $attemptobj->get_courseid()]),
+                        fullname($student, true),
+                    )
+                );
+            }
         }
 
         if ($pageforlinkingtootherattempts !== null && $attemptobj->has_capability('mod/quiz:viewreports')) {

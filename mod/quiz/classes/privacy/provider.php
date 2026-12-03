@@ -106,6 +106,12 @@ class provider implements
                 'timelimit'             => 'privacy:metadata:quiz_overrides:timelimit',
             ], 'privacy:metadata:quiz_overrides');
 
+        // The table 'quiz_user_mapping' links each user to an anonymous participant number.
+        $items->add_database_table('quiz_user_mapping', [
+                'quiz'   => 'privacy:metadata:quiz_user_mapping:quiz',
+                'userid' => 'privacy:metadata:quiz_user_mapping:userid',
+            ], 'privacy:metadata:quiz_user_mapping');
+
         // These define the structure of the quiz.
 
         // The table 'quiz_sections' contains data about the structure of a quiz.
@@ -165,6 +171,17 @@ class provider implements
         $params = ['contextlevel' => CONTEXT_MODULE, 'modname' => 'quiz', 'userid' => $userid];
         $resultset->add_from_sql($sql, $params);
 
+        // Users with an anonymous participant number.
+        $sql = "SELECT c.id
+                  FROM {context} c
+                  JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {quiz} q ON q.id = cm.instance
+                  JOIN {quiz_user_mapping} qum ON qum.quiz = q.id
+                 WHERE qum.userid = :userid";
+        $params = ['contextlevel' => CONTEXT_MODULE, 'modname' => 'quiz', 'userid' => $userid];
+        $resultset->add_from_sql($sql, $params);
+
         // Get the SQL used to link indirect question usages for the user.
         // This includes where a user is the manual marker on a question attempt.
         $qubaid = \core_question\privacy\provider::get_related_question_usages_for_user('rel', 'mod_quiz', 'qa.uniqueid', $userid);
@@ -216,6 +233,15 @@ class provider implements
                   JOIN {modules} m ON m.id = cm.module AND m.name = :modname
                   JOIN {quiz} q ON q.id = cm.instance
                   JOIN {quiz_overrides} qo ON qo.quiz = q.id
+                 WHERE cm.id = :cmid";
+        $userlist->add_from_sql('userid', $sql, $params);
+
+        // Users with an anonymous participant number.
+        $sql = "SELECT qum.userid
+                  FROM {course_modules} cm
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {quiz} q ON q.id = cm.instance
+                  JOIN {quiz_user_mapping} qum ON qum.quiz = q.id
                  WHERE cm.id = :cmid";
         $userlist->add_from_sql('userid', $sql, $params);
 
@@ -283,6 +309,18 @@ class provider implements
             $quizdata = \core_privacy\local\request\helper::get_context_data($context, $contextlist->get_user());
             \core_privacy\local\request\helper::export_context_files($context, $contextlist->get_user());
 
+            if ($quizobj->is_blind_marking()) {
+                $uniqueid = \mod_quiz\quiz_settings::get_uniqueid_for_user_static($quiz->id, $userid);
+                if ($uniqueid) {
+                    writer::with_context($context)->export_metadata(
+                        [get_string('blindmarking', 'mod_quiz')],
+                        'blindmarkingid',
+                        $uniqueid,
+                        get_string('privacy:blindmarkingidentifier', 'mod_quiz')
+                    );
+                }
+            }
+
             if (!empty($quizdata->timeopen)) {
                 $quizdata->timeopen = transform::datetime($quiz->timeopen);
             }
@@ -343,6 +381,8 @@ class provider implements
      * @param   context                 $context   The specific context to delete data for.
      */
     public static function delete_data_for_all_users_in_context(\context $context) {
+        global $DB;
+
         if ($context->contextlevel != CONTEXT_MODULE) {
             // Only quiz module will be handled.
             return;
@@ -370,6 +410,8 @@ class provider implements
 
         // This will delete all question attempts, quiz attempts, and quiz grades for this quiz.
         quiz_delete_all_attempts($quiz);
+
+        $DB->delete_records('quiz_user_mapping', ['quiz' => $quiz->id]);
     }
 
     /**
@@ -419,6 +461,8 @@ class provider implements
 
             // This will delete all question attempts, quiz attempts, and quiz grades for this quiz.
             quiz_delete_user_attempts($quizobj, $user);
+
+            $DB->delete_records('quiz_user_mapping', ['quiz' => $quizobj->get_quizid(), 'userid' => $user->id]);
         }
     }
 
@@ -471,6 +515,8 @@ class provider implements
 
             // This will delete all question attempts, quiz attempts, and quiz grades for this user in the given quiz.
             quiz_delete_user_attempts($quizobj, (object)['id' => $userid]);
+
+            $DB->delete_records('quiz_user_mapping', ['quiz' => $quizobj->get_quizid(), 'userid' => $userid]);
         }
     }
 

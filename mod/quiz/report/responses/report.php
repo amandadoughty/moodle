@@ -78,6 +78,7 @@ class quiz_responses_report extends attempts_report {
         }
         $table = new $tableclassname($quiz, $this->context, $this->qmsubselect,
                 $options, $groupstudentsjoins, $studentsjoins, $questions, $options->get_url());
+        $table->set_quiz_setting($this->quizobj);
         $filename = quiz_report_download_filename(get_string('responsesfilename', 'quiz_responses'),
                 $courseshortname, $quiz->name);
         $table->is_downloading($options->download, $filename,
@@ -186,7 +187,7 @@ class quiz_responses_report extends attempts_report {
 
             $table->collapsible(true);
 
-            $table->out($options->pagesize, true);
+            $table->out($options->pagesize, !$this->quizobj->should_hide_identities());
         }
         return true;
     }

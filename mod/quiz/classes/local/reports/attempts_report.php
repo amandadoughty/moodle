@@ -200,6 +200,11 @@ abstract class attempts_report extends report_base {
      */
     protected function add_user_columns($table, &$columns, &$headers) {
         global $CFG;
+        if ($this->quizobj->should_hide_identities()) {
+            $columns[] = 'participant';
+            $headers[] = get_string('participant', 'quiz');
+            return;
+        }
         if (!$table->is_downloading() && $CFG->grade_report_showuserimage) {
             $columns[] = 'picture';
             $headers[] = '';
@@ -226,6 +231,11 @@ abstract class attempts_report extends report_base {
      * @param table_sql $table the table being constructed.
      */
     protected function configure_user_columns($table) {
+        if ($this->quizobj->should_hide_identities()) {
+            $table->column_class('participant', 'bold');
+            $table->column_sticky('participant');
+            return;
+        }
         $table->column_suppress('picture');
         $table->column_suppress('fullname');
 

@@ -1304,6 +1304,26 @@ function quiz_send_notification($recipient, $submitter, $a) {
     $a->username     = fullname($recipient);
     $a->userusername = $recipient->username;
 
+    // As mod_assign does, while marking is anonymous every recipient is told the participant number
+    // and the message appears to be from "Participant N", not from the student.
+    $quizobj = \mod_quiz\quiz_settings::create($a->quizid);
+    $blindmarking = $quizobj->is_blind_marking();
+    $uniqueid = 0;
+    if ($blindmarking) {
+        $oldforcelang = force_current_language($recipient->lang);
+        $uniqueid = $quizobj->get_uniqueid_for_user($submitter->id);
+        $label = $quizobj->get_participant_label($submitter->id);
+        force_current_language($oldforcelang);
+
+        $a = clone $a;
+        $a->studentname = $label;
+        $a->studentidnumber = '';
+        $a->studentusername = '';
+        $submitter = core_user::get_noreply_user();
+        $submitter->firstname = get_string('participant', 'quiz');
+        $submitter->lastname = $uniqueid;
+    }
+
     // Prepare the message.
     $eventdata = new \core\message\message();
     $eventdata->courseid          = $a->courseid;
@@ -1328,6 +1348,8 @@ function quiz_send_notification($recipient, $submitter, $a) {
         'cmid' => $a->quizcmid,
         'instance' => $a->quizid,
         'attemptid' => $a->attemptid,
+        'blindmarking' => $blindmarking,
+        'uniqueidforuser' => $uniqueid,
         'notificationiconurl' => $userpicture->get_url($PAGE)->out(false),
     ];
 

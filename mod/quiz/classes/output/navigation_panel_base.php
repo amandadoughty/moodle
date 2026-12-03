@@ -172,7 +172,8 @@ abstract class navigation_panel_base {
      */
     public function user_picture() {
         global $DB, $PAGE;
-        if ($this->attemptobj->get_quiz()->showuserpicture == QUIZ_SHOWIMAGE_NONE) {
+        if ($this->attemptobj->get_quiz()->showuserpicture == QUIZ_SHOWIMAGE_NONE
+                || $this->attemptobj->get_quizobj()->should_hide_identities()) {
             return null;
         }
         $user = $DB->get_record('user', ['id' => $this->attemptobj->get_userid()]);
