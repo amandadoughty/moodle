@@ -105,7 +105,9 @@ class quiz_overview_table extends attempts_report_table {
                        ) relevant_attempt_ids ON quizaouter.id = relevant_attempt_ids.id
                 ", $params);
         $record->grade = quiz_rescale_grade($record->grade, $this->quiz, false);
-        if ($this->is_downloading()) {
+        if ($this->quizobj->should_hide_identities()) {
+            $namekey = 'participant';
+        } else if ($this->is_downloading()) {
             $namekey = 'lastname';
         } else {
             $namekey = 'fullname';

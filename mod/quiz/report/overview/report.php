@@ -65,6 +65,7 @@ class quiz_overview_report extends attempts_report {
                 ['context' => context_course::instance($course->id)]);
         $table = new quiz_overview_table($quiz, $this->context, $this->qmsubselect,
                 $options, $groupstudentsjoins, $studentsjoins, $questions, $options->get_url());
+        $table->set_quiz_setting($this->quizobj);
         $filename = quiz_report_download_filename(get_string('overviewfilename', 'quiz_overview'),
                 $courseshortname, $quiz->name);
         $table->is_downloading($options->download, $filename,
@@ -163,7 +164,7 @@ class quiz_overview_report extends attempts_report {
             $this->set_up_table_columns($table, $columns, $headers, $this->get_base_url(), $options, false);
             $table->set_attribute('class', 'generaltable generalbox grades');
 
-            $table->out($options->pagesize, true);
+            $table->out($options->pagesize, !$this->quizobj->should_hide_identities());
 
             if ($canregrade && !$table->is_downloading()) {
                 $this->display_commit_regrade_if_required($quiz, $groupstudentsjoins, $options);
@@ -539,7 +540,8 @@ class quiz_overview_report extends attempts_report {
         foreach ($attempts as $attempt) {
             $a['done']++;
             $a['attemptnum'] = $attempt->attempt;
-            $a['name'] = fullname($attempt);
+            $a['name'] = $this->quizobj->should_hide_identities()
+                    ? $this->quizobj->get_participant_label($attempt->userid) : fullname($attempt);
             $a['attemptid'] = $attempt->id;
             $progressbar->update($a['done'], $a['count'],
                     get_string('regradingattemptxofywithdetails', 'quiz_overview', $a));

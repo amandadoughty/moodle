@@ -65,6 +65,9 @@ class quiz_grading_report extends report_base {
     /** @var string fragment of SQL code to restrict to the relevant users. */
     protected $userssql;
 
+    /** @var bool whether student identities must be hidden from the current user. */
+    protected $hideidentities = false;
+
     /** @var array extra user fields. */
     protected $extrauserfields = [];
 
@@ -115,6 +118,11 @@ class quiz_grading_report extends report_base {
         $shownames = has_capability('quiz/grading:viewstudentnames', $this->context);
         // Whether the current user can see custom user fields.
         $showcustomfields = has_capability('quiz/grading:viewidnumber', $this->context);
+        $this->hideidentities = \mod_quiz\quiz_settings::create_for_cmid($this->cm->id)->should_hide_identities();
+        if ($this->hideidentities) {
+            $shownames = false;
+            $showcustomfields = false;
+        }
         $userfieldsapi = \core_user\fields::for_identity($this->context)->with_name();
         $customfields = [];
         foreach ($userfieldsapi->get_required_fields([\core_user\fields::PURPOSE_IDENTITY]) as $field) {
@@ -718,6 +726,13 @@ class quiz_grading_report extends report_base {
      */
     protected function get_question_heading(stdClass $attempt, bool $shownames, bool $showcustomfields): string {
         global $DB;
+        if ($this->hideidentities) {
+            return get_string('gradingattempt', 'quiz_grading', (object) [
+                'attempt' => $attempt->attempt,
+                'fullname' => \mod_quiz\quiz_settings::create_for_cmid($this->cm->id)
+                    ->get_participant_label($attempt->userid),
+            ]);
+        }
         $a = new stdClass();
         $a->attempt = $attempt->attempt;
         $a->fullname = fullname($attempt);

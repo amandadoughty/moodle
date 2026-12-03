@@ -161,6 +161,23 @@ abstract class attempts_report_table extends \table_sql {
     }
 
     /**
+     * Generate the display of the anonymous participant column.
+     *
+     * @param stdClass $attempt the table row being output.
+     * @return string HTML content to go inside the td.
+     */
+    public function col_participant($attempt) {
+        $label = $this->quizobj->get_participant_label($attempt->userid);
+        if ($this->is_downloading() || empty($attempt->attempt)) {
+            return $label;
+        }
+
+        return $label . html_writer::empty_tag('br') . html_writer::link(
+                new moodle_url('/mod/quiz/review.php', ['attempt' => $attempt->attempt]),
+                get_string('reviewattempt', 'quiz'), ['class' => 'reviewlink']);
+    }
+
+    /**
      * Generate the display of the user's picture column.
      *
      * @param stdClass $attempt the table row being output.
@@ -560,6 +577,14 @@ abstract class attempts_report_table extends \table_sql {
         $from .= "\nLEFT JOIN {quiz_attempts} quiza ON
                                     quiza.userid = u.id AND quiza.quiz = :quizid";
         $params = array_merge($userfields->params, ['quizid' => $this->quiz->id]);
+
+        if ($this->quizobj->should_hide_identities()) {
+            // Allocate numbers first, so that every user has a row to sort the participant column by.
+            quiz_settings::allocate_unique_ids($this->quiz->id);
+            $fields .= ', qum.id AS participant';
+            $from .= "\nLEFT JOIN {quiz_user_mapping} qum ON qum.userid = u.id AND qum.quiz = :qumquizid";
+            $params['qumquizid'] = $this->quiz->id;
+        }
 
         if ($this->qmsubselect && $this->options->onlygraded) {
             $from .= " AND (quiza.state <> :finishedstate OR $this->qmsubselect)";

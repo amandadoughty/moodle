@@ -96,4 +96,134 @@ final class blind_marking_test extends \advanced_testcase {
         $this->assertFalse($quizobj->should_hide_identities());
         $this->assertFalse(quiz_settings::create($quizobj->get_quizid())->is_blind_marking());
     }
+
+    /**
+     * Create a quiz with finished attempts by students, the first with a recognisable name.
+     *
+     * @param int $extrastudents number of further students who also have a finished attempt.
+     * @return array [quizobj, student, marker, extra students]
+     */
+    protected function setup_quiz_with_attempt(int $extrastudents = 0): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $quiz = $gen->create_module('quiz', ['course' => $course->id, 'blindmarking' => 1]);
+        $student = $gen->create_and_enrol($course, 'student', ['firstname' => 'Zebediah', 'lastname' => 'Quuxington']);
+        $marker = $gen->create_and_enrol($course, 'teacher');
+        $questiongen = $gen->get_plugin_generator('core_question');
+        $cat = $questiongen->create_question_category();
+        $question = $questiongen->create_question('essay', null, ['category' => $cat->id]);
+        quiz_add_quiz_question($question->id, $quiz, 0, 10);
+        \mod_quiz\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
+
+        $extra = [];
+        for ($i = 0; $i < $extrastudents; $i++) {
+            $extra[] = $gen->create_and_enrol($course, 'student');
+        }
+        $quizgen = $gen->get_plugin_generator('mod_quiz');
+        foreach (array_merge([$student], $extra) as $user) {
+            $this->setUser($user);
+            $attempt = $quizgen->create_attempt($quiz->id, $user->id);
+            $attemptobj = quiz_attempt::create($attempt->id);
+            $attemptobj->process_submitted_actions(time(), false, [1 => ['answer' => 'Hello', 'answerformat' => FORMAT_HTML]]);
+            $attemptobj->process_finish(time(), false);
+        }
+        return [quiz_settings::create($quiz->id), $student, $marker, $extra];
+    }
+
+    /**
+     * Render a quiz report as the current user and return the HTML.
+     *
+     * @param string $mode report mode, for example 'overview'.
+     * @param quiz_settings $quizobj
+     * @return string
+     */
+    protected function render_report(string $mode, quiz_settings $quizobj): string {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/mod/quiz/report/reportlib.php');
+        require_once($CFG->dirroot . "/mod/quiz/report/$mode/report.php");
+        $classname = "quiz_{$mode}_report";
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/mod/quiz/report.php', ['id' => $quizobj->get_cmid(), 'mode' => $mode]);
+        $PAGE->set_context($quizobj->get_context());
+        $PAGE->set_cm($quizobj->get_cm(), $quizobj->get_course());
+        $report = new $classname();
+        ob_start();
+        $report->display($quizobj->get_quiz(), $quizobj->get_cm(), $quizobj->get_course());
+        return ob_get_clean();
+    }
+
+    public function test_reports_hide_identities_from_graders(): void {
+        [$quizobj, $student, $marker] = $this->setup_quiz_with_attempt();
+        $label = $quizobj->get_participant_label($student->id);
+
+        $this->setUser($marker);
+        foreach (['overview', 'responses'] as $mode) {
+            $html = $this->render_report($mode, $quizobj);
+            $this->assertStringContainsString($label, $html, $mode);
+            $this->assertStringNotContainsString('Zebediah', $html, $mode);
+            $this->assertStringNotContainsString('Quuxington', $html, $mode);
+        }
+
+        $this->setAdminUser();
+        $html = $this->render_report('overview', quiz_settings::create($quizobj->get_quizid()));
+        $this->assertStringContainsString('Zebediah', $html);
+    }
+
+    public function test_participant_column_output(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/quiz/report/reportlib.php');
+        require_once($CFG->dirroot . '/mod/quiz/report/overview/report.php');
+        [$quizobj, $s1] = $this->setup_quiz();
+        $this->setAdminUser();
+        $label = $quizobj->get_participant_label($s1->id);
+        $table = new \quiz_overview_table(
+            $quizobj->get_quiz(),
+            $quizobj->get_context(),
+            null,
+            new \quiz_overview_options('overview', $quizobj->get_quiz(), $quizobj->get_cm(), null),
+            new \core\dml\sql_join(),
+            new \core\dml\sql_join(),
+            [],
+            null
+        );
+        $table->set_quiz_setting($quizobj);
+        $attempt = (object) ['userid' => $s1->id, 'attempt' => 7];
+
+        $out = $table->col_participant($attempt);
+        $this->assertStringStartsWith($label, $out);
+        $this->assertStringContainsString('review.php?attempt=7', $out);
+
+        $table->download = 'csv';
+        $this->assertSame($label, $table->col_participant($attempt));
+    }
+
+    public function test_participant_number_for_non_participant(): void {
+        [$quizobj, $s1] = $this->setup_quiz();
+        $outsider = $this->getDataGenerator()->create_user();
+        $number = $quizobj->get_uniqueid_for_user($outsider->id);
+        $this->assertNotEquals($quizobj->get_uniqueid_for_user($s1->id), $number);
+        $this->assertSame($number, $quizobj->get_uniqueid_for_user($outsider->id));
+    }
+
+    public function test_participant_column_sorts_by_participant_number(): void {
+        [$quizobj, $student, $marker, $extra] = $this->setup_quiz_with_attempt(2);
+        $numbers = [];
+        foreach (array_merge([$student], $extra) as $user) {
+            $numbers[] = $quizobj->get_uniqueid_for_user($user->id);
+        }
+        sort($numbers);
+        $this->setUser($marker);
+
+        foreach ([SORT_ASC => $numbers, SORT_DESC => array_reverse($numbers)] as $direction => $expected) {
+            $_GET['tsort'] = 'participant';
+            $_GET['tdir'] = $direction;
+            $html = $this->render_report('overview', $quizobj);
+            preg_match_all('/Participant (\d+)/', $html, $matches);
+            $this->assertEquals($expected, array_map('intval', array_values(array_unique($matches[1]))));
+            unset($_GET['tsort'], $_GET['tdir']);
+        }
+    }
 }
