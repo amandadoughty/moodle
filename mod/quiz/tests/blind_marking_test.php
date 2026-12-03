@@ -73,4 +73,27 @@ final class blind_marking_test extends \advanced_testcase {
         $this->assertEquals('Participant ' . $id1, $quizobj->get_participant_label($s1->id));
         $this->assertEquals('Participant_' . $id1, $quizobj->get_participant_filename($s1->id));
     }
+
+    public function test_reveal_identities(): void {
+        [$quizobj, $s1, , $teacher, $manager] = $this->setup_quiz();
+
+        $this->setUser($teacher);
+        try {
+            $quizobj->reveal_identities();
+            $this->fail('Expected a required_capability_exception');
+        } catch (\required_capability_exception $e) {
+            $this->assertTrue($quizobj->should_hide_identities());
+        }
+
+        $this->setUser($manager);
+        $sink = $this->redirectEvents();
+        $this->assertTrue($quizobj->reveal_identities());
+        $events = $sink->get_events();
+        $this->assertInstanceOf(\mod_quiz\event\identities_revealed::class, end($events));
+        $this->assertFalse($quizobj->reveal_identities());
+
+        $this->setUser($teacher);
+        $this->assertFalse($quizobj->should_hide_identities());
+        $this->assertFalse(quiz_settings::create($quizobj->get_quizid())->is_blind_marking());
+    }
 }

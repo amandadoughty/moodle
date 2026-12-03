@@ -1698,6 +1698,15 @@ function quiz_extend_settings_navigation(settings_navigation $settings, navigati
         $quiznode->add_node($node, $beforekey);
     }
 
+    $quizrecord = $settings->get_page()->activityrecord;
+    if ($quizrecord && !empty($quizrecord->blindmarking) && empty($quizrecord->revealidentities)
+            && has_capability('mod/quiz:revealidentities', $settings->get_page()->cm->context)) {
+        $node = navigation_node::create(get_string('revealidentities', 'quiz'),
+            new moodle_url('/mod/quiz/revealidentities.php', ['id' => $settings->get_page()->cm->id]),
+            navigation_node::TYPE_SETTING, null, 'mod_quiz_revealidentities');
+        $quiznode->add_node($node, $beforekey);
+    }
+
     if (has_capability('mod/quiz:preview', $settings->get_page()->cm->context)) {
         $url = new moodle_url('/mod/quiz/startattempt.php',
                 ['cmid' => $settings->get_page()->cm->id, 'sesskey' => sesskey()]);
