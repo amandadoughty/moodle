@@ -426,6 +426,144 @@ class quiz_settings {
         require_capability($capability, $this->context, $userid, $doanything);
     }
 
+    // Blind marking ===========================================================.
+
+    /**
+     * Whether student identities are currently hidden from graders by blind marking.
+     *
+     * @return bool true if blind marking is on and the identities have not been revealed.
+     */
+    public function is_blind_marking(): bool {
+        return !empty($this->quiz->blindmarking) && empty($this->quiz->revealidentities);
+    }
+
+    /**
+     * Whether the current user should see participant labels instead of student identities.
+     *
+     * Users with mod/quiz:viewblinddetails always see the real identities.
+     *
+     * @return bool
+     */
+    public function should_hide_identities(): bool {
+        return $this->is_blind_marking() && !$this->has_capability('mod/quiz:viewblinddetails');
+    }
+
+    /**
+     * Get the participant number for a user in this quiz, allocating one if necessary.
+     *
+     * @param int $userid The user id.
+     * @return int The participant number.
+     */
+    public function get_uniqueid_for_user(int $userid): int {
+        return self::get_uniqueid_for_user_static($this->quiz->id, $userid);
+    }
+
+    /**
+     * Get the participant number for a user in a quiz, allocating one if necessary.
+     *
+     * @param int $quizid The quiz id.
+     * @param int $userid The user id.
+     * @return int The participant number.
+     */
+    public static function get_uniqueid_for_user_static(int $quizid, int $userid): int {
+        global $DB;
+
+        $params = ['quiz' => $quizid, 'userid' => $userid];
+        if ($record = $DB->get_record('quiz_user_mapping', $params, 'id')) {
+            return $record->id;
+        }
+
+        // There is no record for this user. Allocate numbers for all participants so that
+        // they are distributed randomly.
+        self::allocate_unique_ids($quizid);
+
+        if ($record = $DB->get_record('quiz_user_mapping', $params, 'id')) {
+            return $record->id;
+        }
+
+        // The user is not a participant, so add a record anyway.
+        return $DB->insert_record('quiz_user_mapping', (object) $params);
+    }
+
+    /**
+     * Give every participant in the quiz a participant number, in random order.
+     *
+     * @param int $quizid The quiz id.
+     */
+    public static function allocate_unique_ids(int $quizid): void {
+        global $DB;
+
+        $cm = get_coursemodule_from_instance('quiz', $quizid, 0, false, MUST_EXIST);
+        $context = context_module::instance($cm->id);
+        $users = get_enrolled_users($context, 'mod/quiz:attempt', 0, 'u.id');
+        shuffle($users);
+
+        foreach ($users as $user) {
+            $params = ['quiz' => $quizid, 'userid' => $user->id];
+            if (!$DB->record_exists('quiz_user_mapping', $params)) {
+                $DB->insert_record('quiz_user_mapping', (object) $params);
+            }
+        }
+    }
+
+    /**
+     * Find the user from a participant number.
+     *
+     * @param int $uniqueid The participant number.
+     * @return int|false The user id, or false if there is no such participant.
+     */
+    public function get_user_id_for_uniqueid(int $uniqueid) {
+        global $DB;
+
+        return $DB->get_field('quiz_user_mapping', 'userid', ['quiz' => $this->quiz->id, 'id' => $uniqueid]);
+    }
+
+    /**
+     * Get the label shown instead of a student's name while blind marking, for example "Participant 5".
+     *
+     * @param int $userid The user id.
+     * @return string
+     */
+    public function get_participant_label(int $userid): string {
+        return get_string('hiddenuser', 'quiz') . $this->get_uniqueid_for_user($userid);
+    }
+
+    /**
+     * Get the label to use in file names while blind marking, for example "Participant_5".
+     *
+     * @param int $userid The user id.
+     * @return string
+     */
+    public function get_participant_filename(int $userid): string {
+        $label = get_string('participant', 'quiz') . '_' . $this->get_uniqueid_for_user($userid);
+        return clean_filename($label);
+    }
+
+    /**
+     * Reveal the identities of all students to graders. This cannot be undone.
+     *
+     * @return bool false if blind marking is not on or the identities were already revealed.
+     */
+    public function reveal_identities(): bool {
+        global $DB;
+
+        $this->require_capability('mod/quiz:revealidentities');
+
+        if (empty($this->quiz->blindmarking) || !empty($this->quiz->revealidentities)) {
+            return false;
+        }
+
+        $DB->set_field('quiz', 'revealidentities', 1, ['id' => $this->quiz->id]);
+        $this->quiz->revealidentities = 1;
+
+        \mod_quiz\event\identities_revealed::create([
+            'objectid' => $this->quiz->id,
+            'context' => $this->context,
+        ])->trigger();
+
+        return true;
+    }
+
     // URLs related to this attempt ============================================.
 
     /**

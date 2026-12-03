@@ -146,6 +146,11 @@ function quiz_update_instance($quiz, $mform) {
     $quiz->sumgrades = $oldquiz->sumgrades;
     $quiz->grade     = $oldquiz->grade;
 
+    // Switching anonymous marking on or off starts a fresh reveal state.
+    if (isset($quiz->blindmarking) && $oldquiz->blindmarking != $quiz->blindmarking) {
+        $quiz->revealidentities = 0;
+    }
+
     // Update the database.
     $quiz->id = $quiz->instance;
     $DB->update_record('quiz', $quiz);
@@ -203,6 +208,7 @@ function quiz_delete_instance($id) {
     $DB->delete_records('quiz_sections', ['quizid' => $quiz->id]);
 
     $DB->delete_records('quiz_feedback', ['quizid' => $quiz->id]);
+    $DB->delete_records('quiz_user_mapping', ['quiz' => $quiz->id]);
 
     access_manager::delete_settings($quiz);
 

@@ -154,6 +154,26 @@ $capabilities = [
         ]
     ],
 
+    // Reveal the identities of students when blind marking is on.
+    'mod/quiz:revealidentities' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW
+        ]
+    ],
+
+    // See the identities of students while blind marking is on.
+    'mod/quiz:viewblinddetails' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'manager' => CAP_ALLOW
+        ]
+    ],
+
     // Delete attempts using the overview report.
     'mod/quiz:deleteattempts' => [
         'riskbitmask' => RISK_DATALOSS,

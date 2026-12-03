@@ -144,6 +144,13 @@ class mod_quiz_mod_form extends moodleform_mod {
             $mform->hideIf('grademethod', 'attempts', 'eq', 1);
         }
 
+        // Anonymous marking.
+        $mform->addElement('selectyesno', 'blindmarking', get_string('blindmarking', 'quiz'));
+        $mform->addHelpButton('blindmarking', 'blindmarking', 'quiz');
+        if (!empty($this->_cm) && quiz_has_attempts($this->_cm->instance)) {
+            $mform->freeze('blindmarking');
+        }
+
         // -------------------------------------------------------------------------------
         $mform->addElement('header', 'layouthdr', get_string('layout', 'quiz'));
 
