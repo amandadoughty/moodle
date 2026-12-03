@@ -556,6 +556,9 @@ class quiz_settings {
         $DB->set_field('quiz', 'revealidentities', 1, ['id' => $this->quiz->id]);
         $this->quiz->revealidentities = 1;
 
+        // Release the grades that were withheld from the gradebook.
+        quiz_update_grades($this->quiz);
+
         \mod_quiz\event\identities_revealed::create([
             'objectid' => $this->quiz->id,
             'context' => $this->context,

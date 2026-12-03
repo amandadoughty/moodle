@@ -1,0 +1,13 @@
+issueNumber: MDL-90836
+notes:
+  mod_quiz:
+    - message: >
+        Quizzes now support anonymous marking. A new `blindmarking` setting hides student identities from graders
+        and shows participant numbers instead (stored in the new `quiz_user_mapping` table) until a user with the
+        new `mod/quiz:revealidentities` capability reveals them. The new `mod/quiz:viewblinddetails` capability
+        lets a user see identities while anonymous marking is on. Grades are not pushed to the gradebook until
+        identities are revealed. `mod_quiz_get_quizzes_by_courses` now returns `blindmarking` and `revealidentities`, and
+        a new `mod_quiz_reveal_identities` web service reveals identities. New methods in `quiz_settings` include
+        `is_blind_marking()`, `should_hide_identities()` and `get_participant_label()`. Quiz report plugins that
+        display user details should check `should_hide_identities()`.
+      type: improved

@@ -647,7 +647,8 @@ function quiz_update_grades($quiz, $userid = 0, $nullifnone = true) {
     global $CFG, $DB;
     require_once($CFG->libdir . '/gradelib.php');
 
-    if ($quiz->grade == 0) {
+    if ($quiz->grade == 0 || (!empty($quiz->blindmarking) && empty($quiz->revealidentities))) {
+        // While marking anonymously, grades are withheld because the gradebook would reveal the students.
         quiz_grade_item_update($quiz);
 
     } else if ($grades = quiz_get_user_grades($quiz, $userid)) {

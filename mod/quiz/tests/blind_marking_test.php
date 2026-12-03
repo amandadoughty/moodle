@@ -290,6 +290,24 @@ final class blind_marking_test extends \advanced_testcase {
         );
     }
 
+    public function test_grades_withheld_from_gradebook_until_reveal(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/gradelib.php');
+        [$quizobj, $student] = $this->setup_quiz_with_attempt();
+        $quiz = $quizobj->get_quiz();
+        $attempt = array_values(quiz_get_user_attempts($quiz->id, $student->id))[0];
+        $DB->set_field('quiz_attempts', 'sumgrades', 5, ['id' => $attempt->id]);
+        \mod_quiz\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_final_grade($student->id);
+
+        $grades = grade_get_grades($quiz->course, 'mod', 'quiz', $quiz->id, $student->id);
+        $this->assertNull($grades->items[0]->grades[$student->id]->grade);
+
+        $this->setAdminUser();
+        $quizobj->reveal_identities();
+        $grades = grade_get_grades($quiz->course, 'mod', 'quiz', $quiz->id, $student->id);
+        $this->assertNotNull($grades->items[0]->grades[$student->id]->grade);
+    }
+
     public function test_web_services_expose_flags_and_reveal(): void {
         [$quizobj, , $marker] = $this->setup_quiz_with_attempt();
         $quiz = $quizobj->get_quiz();
