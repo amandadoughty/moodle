@@ -208,6 +208,48 @@ final class blind_marking_test extends \advanced_testcase {
         $this->assertSame($number, $quizobj->get_uniqueid_for_user($outsider->id));
     }
 
+    public function test_submission_notification_hides_student(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        [$quizobj, $student, $marker] = $this->setup_quiz_with_attempt();
+        $attempt = array_values(quiz_get_user_attempts($quizobj->get_quizid(), $student->id))[0];
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('mod/quiz:emailnotifysubmission', CAP_ALLOW, $roleid, $quizobj->get_context()->id);
+        role_assign($roleid, $marker->id, $quizobj->get_context()->id);
+        $this->preventResetByRollback();
+        $sink = $this->redirectMessages();
+        quiz_send_notification_messages(
+            $quizobj->get_course(),
+            $quizobj->get_quiz(),
+            $attempt,
+            $quizobj->get_context(),
+            $quizobj->get_cm(),
+            false
+        );
+        foreach ($sink->get_messages() as $message) {
+            if ($message->useridto == $marker->id) {
+                $this->assertStringNotContainsString('Zebediah', $message->fullmessage . $message->subject);
+                $this->assertStringContainsString($quizobj->get_participant_label($student->id), $message->fullmessage);
+                $this->assertNotEquals($student->id, $message->useridfrom);
+                return;
+            }
+        }
+        $this->fail('The marker was not notified.');
+    }
+
+    public function test_recent_activity_hidden_from_graders(): void {
+        [$quizobj, , $marker] = $this->setup_quiz_with_attempt();
+        $this->setUser($marker);
+        $activities = [];
+        $index = 0;
+        quiz_get_recent_mod_activity($activities, $index, 0, $quizobj->get_courseid(), $quizobj->get_cmid());
+        $this->assertEmpty($activities);
+
+        $this->setAdminUser();
+        quiz_get_recent_mod_activity($activities, $index, 0, $quizobj->get_courseid(), $quizobj->get_cmid());
+        $this->assertCount(1, $activities);
+    }
+
     public function test_participant_column_sorts_by_participant_number(): void {
         [$quizobj, $student, $marker, $extra] = $this->setup_quiz_with_attempt(2);
         $numbers = [];
@@ -225,5 +267,26 @@ final class blind_marking_test extends \advanced_testcase {
             $this->assertEquals($expected, array_map('intval', array_values(array_unique($matches[1]))));
             unset($_GET['tsort'], $_GET['tdir']);
         }
+    }
+
+    public function test_reopen_confirmation_hides_identity(): void {
+        global $DB;
+        [$quizobj, $student, $marker] = $this->setup_quiz_with_attempt();
+        $attempt = array_values(quiz_get_user_attempts($quizobj->get_quizid(), $student->id))[0];
+        $DB->set_field('quiz_attempts', 'state', quiz_attempt::ABANDONED, ['id' => $attempt->id]);
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('mod/quiz:reopenattempts', CAP_ALLOW, $roleid, $quizobj->get_context()->id);
+        role_assign($roleid, $marker->id, $quizobj->get_context()->id);
+
+        $this->setUser($marker);
+        $message = \mod_quiz\external\get_reopen_attempt_confirmation::execute($attempt->id);
+        $this->assertStringContainsString($quizobj->get_participant_label($student->id), $message);
+        $this->assertStringNotContainsString('Zebediah', $message);
+
+        $this->setAdminUser();
+        $this->assertStringContainsString(
+            'Zebediah',
+            \mod_quiz\external\get_reopen_attempt_confirmation::execute($attempt->id)
+        );
     }
 }

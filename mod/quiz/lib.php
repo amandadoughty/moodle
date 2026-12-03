@@ -837,6 +837,10 @@ function quiz_get_recent_mod_activity(&$activities, &$index, $timestart,
 
     $cm = $modinfo->cms[$cmid];
     $quiz = $DB->get_record('quiz', ['id' => $cm->instance]);
+    if (\mod_quiz\quiz_settings::create($quiz->id)->should_hide_identities()) {
+        // Recent activity would reveal who made each attempt.
+        return;
+    }
 
     if ($userid) {
         $userselect = "AND u.id = :userid";

@@ -81,9 +81,14 @@ class get_reopen_attempt_confirmation extends external_api {
         }
 
         // Return the required message.
-        $user = $DB->get_record('user', ['id' => $attemptobj->get_userid()], '*', MUST_EXIST);
+        if ($attemptobj->get_quizobj()->should_hide_identities()) {
+            $attemptuser = $attemptobj->get_quizobj()->get_participant_label($attemptobj->get_userid());
+        } else {
+            $user = $DB->get_record('user', ['id' => $attemptobj->get_userid()], '*', MUST_EXIST);
+            $attemptuser = fullname($user);
+        }
         return html_writer::tag('p', get_string('reopenattemptareyousuremessage', 'quiz',
-                ['attemptnumber' => $attemptobj->get_attempt_number(), 'attemptuser' => s(fullname($user))])) .
+                ['attemptnumber' => $attemptobj->get_attempt_number(), 'attemptuser' => s($attemptuser)])) .
                 html_writer::tag('p', $expectedoutcome);
     }
 

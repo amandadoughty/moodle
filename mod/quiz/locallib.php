@@ -1304,6 +1304,16 @@ function quiz_send_notification($recipient, $submitter, $a) {
     $a->username     = fullname($recipient);
     $a->userusername = $recipient->username;
 
+    // Do not reveal who submitted the attempt while it is being marked anonymously.
+    $quizobj = \mod_quiz\quiz_settings::create($a->quizid);
+    if ($quizobj->is_blind_marking()) {
+        $a = clone $a;
+        $a->studentname = $quizobj->get_participant_label($submitter->id);
+        $a->studentidnumber = '';
+        $a->studentusername = '';
+        $submitter = core_user::get_noreply_user();
+    }
+
     // Prepare the message.
     $eventdata = new \core\message\message();
     $eventdata->courseid          = $a->courseid;
