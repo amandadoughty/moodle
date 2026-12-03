@@ -556,4 +556,35 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
                 $DB->get_fieldset_select('quiz_overrides', 'userid', 'quiz = ?', [$quiz1->id])
         );
     }
+
+    /**
+     * The participant number is exported and deleted for a quiz that uses anonymous marking.
+     */
+    public function test_blind_marking_identifier_export_and_delete(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $quiz = $gen->create_module('quiz', ['course' => $course->id, 'blindmarking' => 1]);
+        $user = $gen->create_and_enrol($course, 'student');
+        $other = $gen->create_and_enrol($course, 'student');
+        $uniqueid = \mod_quiz\quiz_settings::get_uniqueid_for_user_static($quiz->id, $user->id);
+        \mod_quiz\quiz_settings::get_uniqueid_for_user_static($quiz->id, $other->id);
+        $context = \context_module::instance($quiz->cmid);
+
+        $contextlist = provider::get_contexts_for_userid($user->id);
+        $this->assertEquals([$context->id], $contextlist->get_contextids());
+
+        $this->export_context_data_for_user($user->id, $context, 'mod_quiz');
+        $writer = writer::with_context($context);
+        $this->assertEquals($uniqueid, $writer->get_metadata(['Anonymous marking'], 'blindmarkingid'));
+
+        provider::delete_data_for_user(new \core_privacy\tests\request\approved_contextlist(
+            $user,
+            'mod_quiz',
+            [$context->id]
+        ));
+        $this->assertFalse($DB->record_exists('quiz_user_mapping', ['quiz' => $quiz->id, 'userid' => $user->id]));
+        $this->assertTrue($DB->record_exists('quiz_user_mapping', ['quiz' => $quiz->id, 'userid' => $other->id]));
+    }
 }
