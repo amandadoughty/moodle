@@ -303,4 +303,12 @@ $functions = [
         'capabilities' => 'mod/quiz:manage',
         'ajax' => true,
     ],
+
+    'mod_quiz_reveal_identities' => [
+        'classname' => 'mod_quiz\external\reveal_identities',
+        'description' => 'Reveal student identities for a quiz that uses anonymous marking. This cannot be undone.',
+        'type' => 'write',
+        'capabilities' => 'mod/quiz:revealidentities',
+        'ajax' => true,
+    ],
 ];

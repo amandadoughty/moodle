@@ -289,4 +289,33 @@ final class blind_marking_test extends \advanced_testcase {
             \mod_quiz\external\get_reopen_attempt_confirmation::execute($attempt->id)
         );
     }
+
+    public function test_web_services_expose_flags_and_reveal(): void {
+        [$quizobj, , $marker] = $this->setup_quiz_with_attempt();
+        $quiz = $quizobj->get_quiz();
+
+        $this->setAdminUser();
+        $result = \mod_quiz_external::get_quizzes_by_courses([$quiz->course]);
+        $result = \core_external\external_api::clean_returnvalue(
+            \mod_quiz_external::get_quizzes_by_courses_returns(),
+            $result
+        );
+        $this->assertEquals(1, $result['quizzes'][0]['blindmarking']);
+        $this->assertEquals(0, $result['quizzes'][0]['revealidentities']);
+
+        $this->setUser($marker);
+        try {
+            \mod_quiz\external\reveal_identities::execute($quiz->id);
+            $this->fail('A grader without the capability must not be able to reveal.');
+        } catch (\required_capability_exception $e) {
+            $this->assertTrue(\mod_quiz\quiz_settings::create($quiz->id)->is_blind_marking());
+        }
+
+        $this->setAdminUser();
+        \mod_quiz\external\reveal_identities::execute($quiz->id);
+        $this->assertFalse(\mod_quiz\quiz_settings::create($quiz->id)->is_blind_marking());
+
+        $this->expectException(\moodle_exception::class);
+        \mod_quiz\external\reveal_identities::execute($quiz->id);
+    }
 }

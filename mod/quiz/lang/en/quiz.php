@@ -906,6 +906,7 @@ $string['rename'] = 'Rename';
 $string['renderingserverconnectfailed'] = 'The server {$a} failed to process an RQP request. Check that the URL is correct.';
 $string['revealidentities'] = 'Reveal student identities';
 $string['revealidentitiesconfirm'] = 'Are you sure you want to reveal student identities for this quiz? This operation cannot be undone.';
+$string['revealidentitiesnotavailable'] = 'Anonymous marking is not on for this quiz, or the identities have already been revealed.';
 $string['reopenattempt'] = 'Reopen';
 $string['reopenattemptareyousuremessage'] = 'This will reopen attempt {$a->attemptnumber} by {$a->attemptuser}.';
 $string['reopenattemptareyousuretitle'] = 'Reopen attempt?';
