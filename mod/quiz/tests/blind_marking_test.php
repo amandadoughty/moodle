@@ -256,8 +256,14 @@ final class blind_marking_test extends \advanced_testcase {
         $quizobj->reveal_identities();
         $this->assertEquals(1, $DB->get_field('quiz', 'revealidentities', ['id' => $quizobj->get_quizid()]));
 
-        $bc = new \backup_controller(\backup::TYPE_1ACTIVITY, $quizobj->get_cmid(), \backup::FORMAT_MOODLE,
-            \backup::INTERACTIVE_NO, \backup::MODE_IMPORT, get_admin()->id);
+        $bc = new \backup_controller(
+            \backup::TYPE_1ACTIVITY,
+            $quizobj->get_cmid(),
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            get_admin()->id
+        );
         $bc->get_plan()->get_setting('users')->set_status(\base_setting::NOT_LOCKED);
         $bc->get_plan()->get_setting('users')->set_value(false);
         $backupid = $bc->get_backupid();
@@ -265,8 +271,14 @@ final class blind_marking_test extends \advanced_testcase {
         $bc->destroy();
 
         $target = $this->getDataGenerator()->create_course();
-        $rc = new \restore_controller($backupid, $target->id, \backup::INTERACTIVE_NO, \backup::MODE_IMPORT,
-            get_admin()->id, \backup::TARGET_CURRENT_ADDING);
+        $rc = new \restore_controller(
+            $backupid,
+            $target->id,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            get_admin()->id,
+            \backup::TARGET_CURRENT_ADDING
+        );
         $this->assertTrue($rc->execute_precheck());
         $rc->get_plan()->get_setting('users')->set_status(\base_setting::NOT_LOCKED);
         $rc->get_plan()->get_setting('users')->set_value(false);
