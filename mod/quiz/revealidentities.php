@@ -18,7 +18,7 @@
  * Confirm and reveal student identities for a quiz that uses anonymous marking.
  *
  * @package   mod_quiz
- * @copyright 2024 The Open University
+ * @copyright 2026 University College London
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

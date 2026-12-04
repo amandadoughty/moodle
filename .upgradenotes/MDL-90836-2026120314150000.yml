@@ -9,5 +9,6 @@ notes:
         identities are revealed. `mod_quiz_get_quizzes_by_courses` now returns `blindmarking` and `revealidentities`, and
         a new `mod_quiz_reveal_identities` web service reveals identities. New methods in `quiz_settings` include
         `is_blind_marking()`, `should_hide_identities()` and `get_participant_label()`. Quiz report plugins that
-        display user details should check `should_hide_identities()`.
+        display user details should check `should_hide_identities()`. Participant numbers are not included in backups, so restoring a quiz
+        renumbers its participants.
       type: improved

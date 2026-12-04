@@ -27,7 +27,7 @@ use moodle_exception;
  * Web service method for revealing student identities in an anonymously marked quiz.
  *
  * @package    mod_quiz
- * @copyright  2024 The Open University
+ * @copyright  2026 University College London
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class reveal_identities extends external_api {
