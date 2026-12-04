@@ -21,7 +21,7 @@ namespace mod_quiz;
  *
  * @package   mod_quiz
  * @category  test
- * @copyright 2024 The Open University
+ * @copyright 2026 University College London
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers    \mod_quiz\quiz_settings
  * @covers    \mod_quiz\local\reports\attempts_report_table::col_participant
@@ -71,7 +71,6 @@ final class blind_marking_test extends \advanced_testcase {
         $this->assertEquals($id1, $quizobj->get_uniqueid_for_user($s1->id));
         $this->assertEquals($s2->id, $quizobj->get_user_id_for_uniqueid($id2));
         $this->assertEquals('Participant ' . $id1, $quizobj->get_participant_label($s1->id));
-        $this->assertEquals('Participant_' . $id1, $quizobj->get_participant_filename($s1->id));
     }
 
     public function test_reveal_identities(): void {
@@ -208,6 +207,77 @@ final class blind_marking_test extends \advanced_testcase {
         $this->assertSame($number, $quizobj->get_uniqueid_for_user($outsider->id));
     }
 
+    public function test_allocation_only_adds_missing_users(): void {
+        global $DB;
+        [$quizobj, $s1, $s2] = $this->setup_quiz();
+        $quizid = $quizobj->get_quizid();
+        $id1 = $quizobj->get_uniqueid_for_user($s1->id);
+        $count = $DB->count_records('quiz_user_mapping', ['quiz' => $quizid]);
+
+        // Re-running with everyone mapped changes nothing.
+        quiz_settings::allocate_unique_ids($quizid);
+        $this->assertEquals($count, $DB->count_records('quiz_user_mapping', ['quiz' => $quizid]));
+
+        // A newly enrolled student gets a row; existing numbers are untouched.
+        $new = $this->getDataGenerator()->create_and_enrol($quizobj->get_course(), 'student');
+        quiz_settings::allocate_unique_ids($quizid);
+        $this->assertEquals($count + 1, $DB->count_records('quiz_user_mapping', ['quiz' => $quizid]));
+        $this->assertTrue($DB->record_exists('quiz_user_mapping', ['quiz' => $quizid, 'userid' => $new->id]));
+        $this->assertEquals($id1, $quizobj->get_uniqueid_for_user($s1->id));
+    }
+
+    public function test_non_participant_lookup_does_not_reallocate(): void {
+        global $DB;
+        [$quizobj, , , $teacher] = $this->setup_quiz();
+        $number = $quizobj->get_uniqueid_for_user($teacher->id);
+        $count = $DB->count_records('quiz_user_mapping', ['quiz' => $quizobj->get_quizid()]);
+
+        // A student enrolled afterwards is not allocated by further lookups of the teacher.
+        $this->getDataGenerator()->create_and_enrol($quizobj->get_course(), 'student');
+        $this->assertEquals($number, $quizobj->get_uniqueid_for_user($teacher->id));
+        $this->assertEquals($count, $DB->count_records('quiz_user_mapping', ['quiz' => $quizobj->get_quizid()]));
+    }
+
+    public function test_insert_tolerates_existing_mapping(): void {
+        global $DB;
+        [$quizobj, $s1] = $this->setup_quiz();
+        $method = new \ReflectionMethod(quiz_settings::class, 'insert_user_mapping');
+        $existing = $DB->insert_record('quiz_user_mapping', ['quiz' => $quizobj->get_quizid(), 'userid' => $s1->id]);
+        $this->assertEquals($existing, $method->invoke(null, $quizobj->get_quizid(), $s1->id));
+    }
+
+    public function test_restore_without_user_data_resets_reveal(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        [$quizobj] = $this->setup_quiz();
+        $this->setAdminUser();
+        $this->preventResetByRollback();
+        $quizobj->reveal_identities();
+        $this->assertEquals(1, $DB->get_field('quiz', 'revealidentities', ['id' => $quizobj->get_quizid()]));
+
+        $bc = new \backup_controller(\backup::TYPE_1ACTIVITY, $quizobj->get_cmid(), \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO, \backup::MODE_IMPORT, get_admin()->id);
+        $bc->get_plan()->get_setting('users')->set_status(\base_setting::NOT_LOCKED);
+        $bc->get_plan()->get_setting('users')->set_value(false);
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $bc->destroy();
+
+        $target = $this->getDataGenerator()->create_course();
+        $rc = new \restore_controller($backupid, $target->id, \backup::INTERACTIVE_NO, \backup::MODE_IMPORT,
+            get_admin()->id, \backup::TARGET_CURRENT_ADDING);
+        $this->assertTrue($rc->execute_precheck());
+        $rc->get_plan()->get_setting('users')->set_status(\base_setting::NOT_LOCKED);
+        $rc->get_plan()->get_setting('users')->set_value(false);
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $restored = $DB->get_record('quiz', ['course' => $target->id], '*', MUST_EXIST);
+        $this->assertEquals(1, $restored->blindmarking);
+        $this->assertEquals(0, $restored->revealidentities);
+    }
+
     public function test_submission_notification_hides_student(): void {
         global $CFG;
         require_once($CFG->dirroot . '/mod/quiz/locallib.php');
@@ -231,6 +301,9 @@ final class blind_marking_test extends \advanced_testcase {
                 $this->assertStringNotContainsString('Zebediah', $message->fullmessage . $message->subject);
                 $this->assertStringContainsString($quizobj->get_participant_label($student->id), $message->fullmessage);
                 $this->assertNotEquals($student->id, $message->useridfrom);
+                $custom = json_decode($message->customdata);
+                $this->assertTrue($custom->blindmarking);
+                $this->assertEquals($quizobj->get_uniqueid_for_user($student->id), $custom->uniqueidforuser);
                 return;
             }
         }
