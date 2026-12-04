@@ -125,6 +125,11 @@ class restore_quiz_activity_structure_step extends restore_questions_activity_st
         $data->timeopen = $this->apply_date_offset($data->timeopen);
         $data->timeclose = $this->apply_date_offset($data->timeclose);
 
+        // Reset revealidentities if blindmarking with no user data (as for mod_assign, MDL-43796).
+        if (!$this->get_setting_value('userinfo') && !empty($data->blindmarking)) {
+            $data->revealidentities = 0;
+        }
+
         if (property_exists($data, 'questions')) {
             // Needed by {@link process_quiz_attempt_legacy}, in which case it will be present.
             $this->oldquizlayout = $data->questions;
