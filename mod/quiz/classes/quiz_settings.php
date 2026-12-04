@@ -481,12 +481,35 @@ class quiz_settings {
             return $record->id;
         }
 
-        // The user is not a participant, so add a record anyway.
-        return $DB->insert_record('quiz_user_mapping', (object) $params);
+        // The user is not a participant, so add a record anyway. After this, later lookups find it
+        // directly and do not repeat the allocation.
+        return self::insert_user_mapping($quizid, $userid);
     }
 
     /**
-     * Give every participant in the quiz a participant number, in random order.
+     * Insert a participant number for a user, tolerating another request inserting it first.
+     *
+     * @param int $quizid The quiz id.
+     * @param int $userid The user id.
+     * @return int The participant number.
+     */
+    protected static function insert_user_mapping(int $quizid, int $userid): int {
+        global $DB;
+
+        $params = ['quiz' => $quizid, 'userid' => $userid];
+        try {
+            return $DB->insert_record('quiz_user_mapping', (object) $params);
+        } catch (\dml_write_exception $e) {
+            // The unique index (quiz, userid) rejected a concurrent insert, so use the existing row.
+            if ($record = $DB->get_record('quiz_user_mapping', $params, 'id')) {
+                return $record->id;
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Give every participant in the quiz who does not yet have one a participant number, in random order.
      *
      * @param int $quizid The quiz id.
      */
@@ -495,13 +518,23 @@ class quiz_settings {
 
         $cm = get_coursemodule_from_instance('quiz', $quizid, 0, false, MUST_EXIST);
         $context = context_module::instance($cm->id);
-        $users = get_enrolled_users($context, 'mod/quiz:attempt', 0, 'u.id');
-        shuffle($users);
 
-        foreach ($users as $user) {
-            $params = ['quiz' => $quizid, 'userid' => $user->id];
-            if (!$DB->record_exists('quiz_user_mapping', $params)) {
-                $DB->insert_record('quiz_user_mapping', (object) $params);
+        // Find only the participants without a number, in one query, so nothing else is loaded
+        // when everyone already has one.
+        [$esql, $eparams] = get_enrolled_sql($context, 'mod/quiz:attempt');
+        $sql = "SELECT eu.id
+                  FROM ($esql) eu
+             LEFT JOIN {quiz_user_mapping} qum ON qum.userid = eu.id AND qum.quiz = :qumquiz
+                 WHERE qum.id IS NULL";
+        $userids = $DB->get_fieldset_sql($sql, $eparams + ['qumquiz' => $quizid]);
+        if (!$userids) {
+            return;
+        }
+        shuffle($userids);
+
+        foreach ($userids as $userid) {
+            if (!$DB->record_exists('quiz_user_mapping', ['quiz' => $quizid, 'userid' => $userid])) {
+                self::insert_user_mapping($quizid, $userid);
             }
         }
     }
@@ -526,17 +559,6 @@ class quiz_settings {
      */
     public function get_participant_label(int $userid): string {
         return get_string('hiddenuser', 'quiz') . $this->get_uniqueid_for_user($userid);
-    }
-
-    /**
-     * Get the label to use in file names while blind marking, for example "Participant_5".
-     *
-     * @param int $userid The user id.
-     * @return string
-     */
-    public function get_participant_filename(int $userid): string {
-        $label = get_string('participant', 'quiz') . '_' . $this->get_uniqueid_for_user($userid);
-        return clean_filename($label);
     }
 
     /**
