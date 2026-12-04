@@ -241,9 +241,8 @@ final class blind_marking_test extends \advanced_testcase {
     public function test_insert_tolerates_existing_mapping(): void {
         global $DB;
         [$quizobj, $s1] = $this->setup_quiz();
-        $method = new \ReflectionMethod(quiz_settings::class, 'insert_user_mapping');
         $existing = $DB->insert_record('quiz_user_mapping', ['quiz' => $quizobj->get_quizid(), 'userid' => $s1->id]);
-        $this->assertEquals($existing, $method->invoke(null, $quizobj->get_quizid(), $s1->id));
+        $this->assertEquals($existing, quiz_settings::insert_user_mapping($quizobj->get_quizid(), $s1->id));
     }
 
     public function test_restore_without_user_data_resets_reveal(): void {

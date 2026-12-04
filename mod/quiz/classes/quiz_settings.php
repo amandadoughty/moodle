@@ -492,8 +492,9 @@ class quiz_settings {
      * @param int $quizid The quiz id.
      * @param int $userid The user id.
      * @return int The participant number.
+     * @internal Public so that the concurrent insert case can be tested; use get_uniqueid_for_user().
      */
-    protected static function insert_user_mapping(int $quizid, int $userid): int {
+    public static function insert_user_mapping(int $quizid, int $userid): int {
         global $DB;
 
         $params = ['quiz' => $quizid, 'userid' => $userid];
